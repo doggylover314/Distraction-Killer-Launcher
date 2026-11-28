@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
@@ -62,6 +63,8 @@ import kotlinx.coroutines.withContext
  * (names, or greyscale icons if chosen), and a way into Settings. No icons in
  * the list, by request, and no wallpaper-dependent chrome.
  *
+ * The dock is hidden while a search is under way (see `searching` below).
+ *
  * [resetKey] changes whenever the launcher is resumed or Home is pressed again;
  * it throws away the half-typed search so the list is never left filtered.
  */
@@ -78,6 +81,13 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
 ) {
     var query by remember(resetKey) { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
+
+    // The dock steps aside from the moment the search box is tapped, so the
+    // keyboard leaves the whole remaining height to the results. It stays
+    // hidden while text is left in the box, and comes back once the search is
+    // cleared (which every resume and Home press does).
+    val searching = config.showSearchBar && (searchFocused || query.isNotEmpty())
 
     // Emptying the text is not enough: the field would keep focus and leave the
     // keyboard hanging over the list the user just returned to.
@@ -129,7 +139,10 @@ fun HomeScreen(
                     placeholder = { Text("Search") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .onFocusChanged { searchFocused = it.isFocused },
                 )
             }
 
@@ -161,7 +174,7 @@ fun HomeScreen(
                 }
             }
 
-            if (config.dockEnabled && dockApps.isNotEmpty()) {
+            if (config.dockEnabled && dockApps.isNotEmpty() && !searching) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 AppDock(apps = dockApps, config = config, onLaunch = onLaunch)
             }
